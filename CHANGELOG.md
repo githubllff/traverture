@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Relative verse lists such as `v3,4` now create links for each listed verse.
+
 ### Removed
 
 ____

@@ -43,16 +43,36 @@ export function augmentClausesWithState(
     }
     const candidates: Cand[] = [];
 
-    const vRegex = /\bv\.?\s*(\d+(?:-\d+)?)\b/gi;
-    let m: RegExpExecArray | null;
-    while ((m = vRegex.exec(text)) !== null) {
-        candidates.push({ start: m.index, end: m.index + m[0].length, kind: 'v', payload: m[1] });
-    }
-    const verseWordRegex = /\bverses?\s+(\d+(?:-\d+)?)\b/gi;
-    while ((m = verseWordRegex.exec(text)) !== null) {
-        candidates.push({ start: m.index, end: m.index + m[0].length, kind: 'v', payload: m[1] });
-    }
+    const addVerseListCandidates = (regex: RegExp) => {
+        let match: RegExpExecArray | null;
+        while ((match = regex.exec(text)) !== null) {
+            const list = match[1];
+            const prefixLength = match[0].length - list.length;
+            const itemRegex = /\d+(?:[ \t]*-[ \t]*\d+)?/g;
+            let item: RegExpExecArray | null;
+            let first = true;
+
+            while ((item = itemRegex.exec(list)) !== null) {
+                const start = match.index + (first ? 0 : prefixLength + item.index);
+                const end = match.index + prefixLength + item.index + item[0].length;
+                candidates.push({
+                    start,
+                    end,
+                    kind: 'v',
+                    payload: item[0].replace(/[ \t]+/g, ''),
+                });
+                first = false;
+            }
+        }
+    };
+
+    // Matches "v3", "verses 3", "v3-4", and lists such as "v3,4" or "verses 3, 4".
+    addVerseListCandidates(
+        /(?:\bv\.?[ \t]*|\bverses?[ \t]+)(\d+(?:[ \t]*-[ \t]*\d+)?(?:[ \t]*,[ \t]*\d+(?:[ \t]*-[ \t]*\d+)?)*)\b/gi,
+    );
+
     const cRegex = /\b(\d{1,3}):(\d{1,3}(?:-\d{1,3})?)\b/g;
+    let m: RegExpExecArray | null;
     while ((m = cRegex.exec(text)) !== null) {
         const ch = parseInt(m[1], 10);
         if (ch < 1 || ch > 150) continue;

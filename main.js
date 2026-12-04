@@ -911,16 +911,32 @@ function augmentClausesWithState(text, clauses, initialBook = -1, initialChapter
   const absIntervals = clauses.map((c) => [c[1], c[2]]);
   const overlapsAbs = (s, e) => absIntervals.some(([a, b]) => s < b && e > a);
   const candidates = [];
-  const vRegex = /\bv\.?\s*(\d+(?:-\d+)?)\b/gi;
-  let m;
-  while ((m = vRegex.exec(text)) !== null) {
-    candidates.push({ start: m.index, end: m.index + m[0].length, kind: "v", payload: m[1] });
-  }
-  const verseWordRegex = /\bverses?\s+(\d+(?:-\d+)?)\b/gi;
-  while ((m = verseWordRegex.exec(text)) !== null) {
-    candidates.push({ start: m.index, end: m.index + m[0].length, kind: "v", payload: m[1] });
-  }
+  const addVerseListCandidates = (regex) => {
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const list = match[1];
+      const prefixLength = match[0].length - list.length;
+      const itemRegex = /\d+(?:[ \t]*-[ \t]*\d+)?/g;
+      let item;
+      let first = true;
+      while ((item = itemRegex.exec(list)) !== null) {
+        const start = match.index + (first ? 0 : prefixLength + item.index);
+        const end = match.index + prefixLength + item.index + item[0].length;
+        candidates.push({
+          start,
+          end,
+          kind: "v",
+          payload: item[0].replace(/[ \t]+/g, "")
+        });
+        first = false;
+      }
+    }
+  };
+  addVerseListCandidates(
+    /(?:\bv\.?[ \t]*|\bverses?[ \t]+)(\d+(?:[ \t]*-[ \t]*\d+)?(?:[ \t]*,[ \t]*\d+(?:[ \t]*-[ \t]*\d+)?)*)\b/gi
+  );
   const cRegex = /\b(\d{1,3}):(\d{1,3}(?:-\d{1,3})?)\b/g;
+  let m;
   while ((m = cRegex.exec(text)) !== null) {
     const ch = parseInt(m[1], 10);
     if (ch < 1 || ch > 150) continue;
